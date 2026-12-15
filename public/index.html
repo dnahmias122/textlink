@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Text</title>
+<style>
+body{margin:0;font:18px/1.4 Arial,sans-serif;background:#fff;color:#111;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}
+#n{font-size:34px;letter-spacing:1px;margin:0 0 24px}
+a{display:inline-block;background:#1a73e8;color:#fff;text-decoration:none;font-size:22px;padding:18px 40px;border-radius:10px}
+p{color:#666;font-size:15px}
+</style></head><body><div>
+<div id="n">No number</div>
+<a id="go" href="#">Open Messages</a>
+<p id="h">Messages should open by itself. If not, tap the button.</p>
+</div>
+<script>
+{
+const raw=location.hash.slice(1);
+const i=raw.indexOf("~");
+const d=(i<0?raw:raw.slice(0,i)).replace(/\D/g,"").slice(-10);
+let msg="";
+try{msg=i<0?"":decodeURIComponent(raw.slice(i+1));}catch(e){msg="";}
+if(d.length===10){
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  const u="sms:+1"+d+(msg?(ios?"&":"?")+"body="+encodeURIComponent(msg):"");
+  document.getElementById("n").textContent="("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6);
+  if(msg){const m=document.createElement("p");m.textContent=msg;m.style.cssText="color:#111;font-size:16px;max-width:320px;margin:0 auto 20px";document.getElementById("n").after(m);}
+  document.getElementById("go").href=u;
+  location.href=u;
+}else{document.getElementById("go").style.display="none";document.getElementById("h").textContent="This link has no phone number.";}
+}
+</script></body></html>
