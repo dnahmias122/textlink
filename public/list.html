@@ -6,43 +6,88 @@
 <title>Text list</title>
 <style>
 body{margin:0;font:16px/1.4 Arial,sans-serif;background:#fff;color:#111}
-header{position:sticky;top:0;background:#1a73e8;color:#fff;padding:12px 16px;font-size:17px}
+header{position:sticky;top:0;background:#1a73e8;color:#fff;padding:12px 16px;font-size:17px;z-index:2}
+header button{border-color:#fff;color:#fff;margin-left:8px}
 .r{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #e3e3e3}
-.r div{flex:1}
+.r>div:first-child{flex:1}
 .c{font-weight:bold}.s{color:#666;font-size:13px}
-a.t{background:#1a73e8;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-size:16px;white-space:nowrap}
-.r.done{background:#f1f8e9}.r.done a.t{background:#7cb342}
+.ph{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ph .n{font-size:14px;min-width:150px}
+a.t,a.k{background:#1a73e8;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-size:16px;white-space:nowrap}
+a.k{background:#0b8043}
+a.t.on,a.k.on{background:#7cb342}
+.r.done{background:#f1f8e9}
+.x{color:#b00;font-size:13px}
 button{background:none;border:1px solid #bbb;border-radius:6px;padding:6px 8px;font-size:13px;color:#555}
+#who{padding:24px 16px;text-align:center}
+#who button{font-size:20px;padding:14px 28px;margin:8px;border-color:#1a73e8;color:#1a73e8}
 </style></head><body>
-<header id="hd">Loading...</header><main id="ls"></main>
+<header id="hd">Loading...</header><div id="who" hidden></div><main id="ls"></main>
 <script>
 {
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const fmt=d=>"("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6);
+(async()=>{
+// "#z..." = deflate-raw compressed (lists from 12/21 on); otherwise plain base64url JSON.
 let data=null;
-try{const b=location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/");
-  data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0))));}catch(e){}
-const hd=document.getElementById("hd"),ls=document.getElementById("ls");
+try{let h=location.hash.slice(1);const z=h[0]==="z";if(z)h=h.slice(1);
+  let u8=Uint8Array.from(atob(h.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+  if(z)u8=new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+  data=JSON.parse(new TextDecoder().decode(u8));}catch(e){}
+const hd=document.getElementById("hd"),ls=document.getElementById("ls"),who=document.getElementById("who");
 if(!data){hd.textContent="This link has no list.";}else{
-  const key="tl-done-"+(data.k||"x");
-  let done={};try{done=JSON.parse(localStorage.getItem(key)||"{}")}catch(e){}
-  const save=()=>{try{localStorage.setItem(key,JSON.stringify(done))}catch(e){}};
+  // Optional fields (lists from 12/21 on): w = sender names to pick from, the message uses {me};
+  // call = show Call buttons; a row may carry r[4] = [[digits,label,noText],...] and r[5] = company for {c}.
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
-  const head=()=>{hd.textContent=(data.t||"Text list")+" - "+Object.keys(done).length+" of "+data.r.length+" texted"};
-  ls.innerHTML=data.r.map((r,i)=>{
-    const [d,first,co,note]=r;
-    const msg=data.m.replace("{n}",first?" "+first:"");
-    const u="sms:+1"+d+(ios?"&":"?")+"body="+encodeURIComponent(msg);
-    return `<div class="r${done[d]?" done":""}" id="r${i}"><div><div class="c">${i+1}. ${esc(co)}</div>
-<div class="s">${esc(first)} &middot; (${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}${note?" &middot; "+esc(note):""}</div></div>
-<button data-i="${i}">undo</button><a class="t" href="${esc(u)}" data-i="${i}">Text</a></div>`}).join("");
-  ls.addEventListener("click",e=>{
-    const el=e.target.closest("[data-i]");if(!el)return;
-    const i=+el.dataset.i,d=data.r[i][0],row=document.getElementById("r"+i);
-    if(el.tagName==="A"){done[d]=1;row.classList.add("done");}
-    else{delete done[d];row.classList.remove("done");}
-    save();head();
+  const names=Array.isArray(data.w)?data.w:[];
+  let me="";try{me=localStorage.getItem("tl-me")||""}catch(e){}
+  if(names.length&&!names.includes(me))me="";
+  const render=()=>{
+    if(names.length&&!me){
+      hd.textContent=data.t||"Text list";ls.innerHTML="";who.hidden=false;
+      who.innerHTML="<p>Who is calling and texting from this phone?</p>"+names.map(n=>`<button data-me="${esc(n)}">${esc(n)}</button>`).join("");
+      return;}
+    who.hidden=true;
+    const key="tl-done-"+(data.k||"x")+(me?"-"+me:"");
+    let done={};try{done=JSON.parse(localStorage.getItem(key)||"{}")}catch(e){}
+    const save=()=>{try{localStorage.setItem(key,JSON.stringify(done))}catch(e){}};
+    const nums=r=>Array.isArray(r[4])&&r[4].length?r[4]:[[r[0],"",0]];
+    const head=()=>{
+      let t=0,c=0;data.r.forEach(r=>nums(r).forEach(p=>{if(done[p[0]]===1||done[p[0]]&&done[p[0]].t)t++;if(done[p[0]]&&done[p[0]].c)c++;}));
+      hd.innerHTML=esc(data.t||"Text list")+" - "+(data.call?c+" called, ":"")+t+" texted"+(me?` <button id="sw">${esc(me)}: switch</button>`:"");
+    };
+    const st=d=>{const v=done[d];return v===1?{t:1}:(v||{})};
+    ls.innerHTML=data.r.map((r,i)=>{
+      const [d,first,co,note]=r,cm=r[5]||co;
+      const msg=data.m.replace("{n}",first?" "+first:"").replace("{me}",me).replace("{c}",cm);
+      const ps=nums(r).map(p=>{
+        const [pd,lab,noText]=p,s=st(pd);
+        const su="sms:+1"+pd+(ios?"&":"?")+"body="+encodeURIComponent(msg);
+        return `<div class="ph"><span class="n">${fmt(pd)}${lab?" <span class='s'>"+esc(lab)+"</span>":""}</span>`+
+          (data.call?`<a class="k${s.c?" on":""}" href="tel:+1${pd}" data-i="${i}" data-d="${pd}" data-a="c">Call</a>`:"")+
+          (noText?`<span class="x">no texts (STOP)</span>`:`<a class="t${s.t?" on":""}" href="${esc(su)}" data-i="${i}" data-d="${pd}" data-a="t">Text</a>`)+
+          `</div>`}).join("");
+      const any=nums(r).some(p=>{const s=st(p[0]);return s.t||s.c});
+      return `<div class="r${any?" done":""}" id="r${i}"><div><div class="c">${i+1}. ${esc(co)}</div>
+<div class="s">${esc(first)}${note?" &middot; "+esc(note):""}</div>${ps}</div>
+<button data-i="${i}" data-a="u">undo</button></div>`}).join("");
+    head();
+    ls.onclick=e=>{
+      const el=e.target.closest("[data-a]");if(!el)return;
+      const i=+el.dataset.i,row=document.getElementById("r"+i),a=el.dataset.a;
+      if(a==="u"){nums(data.r[i]).forEach(p=>delete done[p[0]]);row.classList.remove("done");
+        row.querySelectorAll("a.on").forEach(x=>x.classList.remove("on"));}
+      else{const d=el.dataset.d,s=st(d);s[a]=1;done[d]=s;el.classList.add("on");row.classList.add("done");}
+      save();head();
+    };
+  };
+  document.addEventListener("click",e=>{
+    const b=e.target.closest("[data-me]");
+    if(b){me=b.dataset.me;try{localStorage.setItem("tl-me",me)}catch(x){}render();return;}
+    if(e.target.id==="sw"){me="";render();}
   });
-  head();
+  render();
 }
+})();
 }
 </script></body></html>
