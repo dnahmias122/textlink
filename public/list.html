@@ -59,7 +59,7 @@ if(!data){hd.textContent="This link has no list.";}else{
     const st=d=>{const v=done[d];return v===1?{t:1}:(v||{})};
     ls.innerHTML=data.r.map((r,i)=>{
       const [d,first,co,note]=r,cm=r[5]||co;
-      const msg=data.m.replace("{n}",first?" "+first:"").replace("{me}",me).replace("{c}",cm);
+      const msg=data.m.replace("{name}",first||"Hi").replace("{n}",first?" "+first:"").replace("{me}",me).replace("{c}",cm);
       const ps=nums(r).map(p=>{
         const [pd,lab,noText]=p,s=st(pd);
         const su="sms:+1"+pd+(ios?"&":"?")+"body="+encodeURIComponent(msg);
