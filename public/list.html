@@ -51,7 +51,7 @@ if(!data){hd.textContent="This link has no list.";}else{
     const key="tl-done-"+(data.k||"x")+(me?"-"+me:"");
     let done={};try{done=JSON.parse(localStorage.getItem(key)||"{}")}catch(e){}
     const save=()=>{try{localStorage.setItem(key,JSON.stringify(done))}catch(e){}};
-    const nums=r=>Array.isArray(r[4])&&r[4].length?r[4]:[[r[0],"",0]];
+    const nums=r=>Array.isArray(r[4])?r[4]:[[r[0],"",0]];
     const head=()=>{
       let t=0,c=0;data.r.forEach(r=>nums(r).forEach(p=>{if(done[p[0]]===1||done[p[0]]&&done[p[0]].t)t++;if(done[p[0]]&&done[p[0]].c)c++;}));
       hd.innerHTML=esc(data.t||"Text list")+" - "+(data.call?c+" called, ":"")+t+" texted"+(me?` <button id="sw">${esc(me)}: switch</button>`:"");
@@ -65,8 +65,8 @@ if(!data){hd.textContent="This link has no list.";}else{
         const su="sms:+1"+pd+(ios?"&":"?")+"body="+encodeURIComponent(msg);
         return `<div class="ph"><span class="n">${fmt(pd)}${lab?" <span class='s'>"+esc(lab)+"</span>":""}</span>`+
           (data.call&&noText!==2?`<a class="k${s.c?" on":""}" href="tel:+1${pd}" data-i="${i}" data-d="${pd}" data-a="c">Call</a>`:"")+
-          (noText===2?`<span class="x">DNC in GHL - asked not to be contacted</span>`:noText?`<span class="x">no texts (STOP)</span>`:`<a class="t${s.t?" on":""}" href="${esc(su)}" data-i="${i}" data-d="${pd}" data-a="t">Text</a>`)+
-          `</div>`}).join("");
+          (noText===2?`<span class="x">DNC - asked not to be contacted</span>`:noText?`<span class="x">no texts (STOP)</span>`:`<a class="t${s.t?" on":""}" href="${esc(su)}" data-i="${i}" data-d="${pd}" data-a="t">Text</a>`)+
+          `</div>`}).join("")||`<div class="ph x">No working number on the sheet</div>`;
       const any=nums(r).some(p=>{const s=st(p[0]);return s.t||s.c});
       return `<div class="r${any?" done":""}" id="r${i}"><div><div class="c">${r[6]?"Row "+r[6]:i+1}. ${esc(co)}</div>
 <div class="s">${esc(first)}${note?" &middot; "+esc(note):""}</div>${ps}</div>
