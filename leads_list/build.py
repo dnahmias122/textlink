@@ -49,6 +49,8 @@ def money(s):
 # Per-merchant fixes checked by hand; local only (work\\ is git-ignored, it holds merchant data).
 _ov = json.load(open("overrides.json", encoding="utf-8"))
 WARN, NO_FIRST = _ov["warn"], set(_ov["no_first"])
+# "extra": more numbers for a merchant; "buttons": tagged DNC, but Dan said keep the buttons.
+EXTRA, BUTTONS = _ov.get("extra", {}), set(_ov.get("buttons", []))
 
 merchants, disc_log = [], []
 for rowno, r in enumerate(vals[1:], start=2):
@@ -64,6 +66,7 @@ for rowno, r in enumerate(vals[1:], start=2):
         if "office" in raw.lower(): lab += ", office"
         if name != "confirmed" and "current cell" in raw.lower(): lab += ", current cell"
         cand.append([d, lab])
+    cand += [list(x) for x in EXTRA.get(co, [])]
     phones = []
     for d, lab in cand:
         hit = next((p for p in phones if p[0] == d), None)
@@ -78,8 +81,12 @@ for rowno, r in enumerate(vals[1:], start=2):
     j = "Josh: called, no answer, texted" if "no answer" in josh else ("Josh: cannot locate" if "cannot locate" in josh else ("Josh: " + col(r, "josh notes").strip() if josh else ""))
     dan = col(r, "dan notes").strip()
     st = col(r, "status").strip()
-    note = " | ".join(x for x in [money(col(r, "monthly revenue")), j, ("Dan: " + dan[:60]) if dan else "", ("Status: " + st) if st else ""] if x)
-    merchants.append({"row": rowno, "co": co, "cm": cm, "first": first, "phones": phones, "note": note, "dan": dan})
+    offer = col(r, "offers").strip()
+    note = " | ".join(x for x in [money(col(r, "monthly revenue")), ("Offers: " + offer) if offer else "", j, ("Dan: " + dan[:60]) if dan else "", ("Status: " + st) if st else ""] if x)
+    merchants.append({"row": rowno, "co": co, "cm": cm, "first": first, "phones": phones, "note": note, "dan": dan, "offer": offer})
+
+# Merchants with a Ribis offer go first (Dan 12/23), then the rest in sheet order.
+merchants.sort(key=lambda m: "ribis" not in m["offer"].lower())
 
 # GHL check, read-only
 def lookup(d):
@@ -104,10 +111,12 @@ json.dump(chk, open("ghl_check.json", "w", encoding="utf-8"), indent=1)
 
 out, notes = [], {"dnc": [], "stop": [], "warn": [], "none": []}
 for m in merchants:
-    dnc = any(chk[p[0]].get("dnc") and not chk[p[0]].get("stop_perm") for p in m["phones"]) or m["dan"].strip().upper() == "DNC"
+    keep = m["co"] in BUTTONS
+    dnc = not keep and (any(chk[p[0]].get("dnc") and not chk[p[0]].get("stop_perm") for p in m["phones"]) or m["dan"].strip().upper() == "DNC")
     stop = any(chk[p[0]].get("stop_perm") for p in m["phones"])
     ps = []
     for d, lab in m["phones"]:
+        if keep and chk[d].get("dnc") and not chk[d].get("stop_perm"): lab += ", tagged DNC in CRM"
         if d in WARN: lab = lab + " - " + WARN[d]; notes["warn"].append(f"Row {m['row']} {m['cm']} ({d[:3]}) {d[3:6]}-{d[6:]}")
         ps.append([d, lab, 2 if dnc else (1 if stop else 0)])
     if dnc: notes["dnc"].append(f"Row {m['row']} {m['cm']}")
@@ -126,7 +135,7 @@ open("url.txt", "w").write(url)
 
 print("\n".join(disc_log))
 print(f"sheet merchants {len(merchants)} | list rows {len(out)} | numbers {sum(len(x[4]) for x in out)} | url {len(url)} chars")
-print("rows sequential:", [x[6] for x in out] == list(range(2, 2 + len(out))))
+print("every row once:", sorted(x[6] for x in out) == list(range(2, 2 + len(out))))
 print("with confirmed cell:", sum(1 for x in out if any(p[1].startswith("FPS") for p in x[4])))
 for k, v in notes.items(): print(k, len(v), v)
 print("--- GHL name/company per number (review for mismatches) ---")
