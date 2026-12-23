@@ -1,5 +1,6 @@
 """Dan's own call+text list (Dan 12/23). Run build.py first: this reuses its data.json.
-Text = the largest approval we hold, else an intro asking for a call back.
+Text = the same intro for every merchant, approval or not (Dan 12/23, later the same day).
+The largest approval we hold is shown on the row and in the email, never in the text.
 Approvals: the Offers column on the Leads sheet, else a deal added to the deal sheet in the
 last 30 days. Josh's list and message.txt are not touched.
 Usage: dan_list.py [--send]   (always tests the page before sending)"""
@@ -11,7 +12,6 @@ WORK = os.path.join(HERE, "work")
 sys.path.insert(0, r"C:\Python\deal_automation")
 import config, google_auth
 
-APPROVED = "Hi, it's Dan. We have {x} approved."
 INTRO = ("Hi, it's Dan. I received your file. Before I submit to underwriting I just called so we can "
          "better understand your needs and get you the best deal possible. Please call me back.")
 SHEET = "1JUFVk_q8QN36SgCrgg2RO7iGyXL5NyE7Oh7PaAEjTv0"
@@ -58,8 +58,8 @@ for x in data["r"]:
     if amt:
         approvals[x[6]] = (amt, src, offers)
         x[3] = f"APPROVED ${amt:,} | " + x[3] + ("" if src == "Offers column" else " | Offers: " + offers.replace("\n", ", "))
-    # the page puts x[5] where the message says {c}, so each row can carry its own full text
-    x[5] = APPROVED.replace("{x}", f"${amt:,}") if amt else INTRO
+    # the page puts x[5] where the message says {c}, so the row carries the full text
+    x[5] = INTRO
 data["r"].sort(key=lambda x: x[6] not in approvals)
 data["m"], data["w"], data["t"] = "{c}", ["Dan"], "Leads 12/21 - Dan"   # same "k" keeps Dan's green marks
 R = data["r"]
@@ -69,7 +69,7 @@ z = co.compress(json.dumps(data, separators=(",", ":")).encode()) + co.flush()
 url = "https://textlink-dn.pages.dev/list#z" + base64.urlsafe_b64encode(z).decode().rstrip("=")
 open(os.path.join(WORK, "url_dan.txt"), "w").write(url)
 for n, (a, s, o) in approvals.items(): print(f"Row {n} {next(x[2] for x in R if x[6] == n)}: ${a:,} [{s}] <- {o!r}")
-print("rows", len(R), "approved", len(approvals), "intro", len(R) - len(approvals), "url chars", len(url))
+print("rows", len(R), "approved", len(approvals), "no approval", len(R) - len(approvals), "url chars", len(url))
 
 # Page test: open a local copy as Dan and compare every Text link with what that row should say
 page = open(os.path.join(os.path.dirname(HERE), "public", "list.html"), encoding="utf-8").read()
@@ -92,11 +92,10 @@ e = html.escape
 items = "".join(f"<li>Row {n} {e(next(x[2] for x in R if x[6] == n))}: <b>${a:,}</b>{'' if s == 'Offers column' else ' (from the deal sheet)'}</li>" for n, (a, s, o) in approvals.items())
 notes = json.load(open(os.path.join(WORK, "notes.json"), encoding="utf-8"))
 li = lambda v: ", ".join(map(e, v)) or "none"
-body = f"""<p><b>Dan's own list, with your texts. Use this one instead of the shared list from this morning.</b> Josh was not sent this; his list and text are unchanged.</p>
+body = f"""<p><b>Dan's own list. Use this one instead of the earlier emails.</b> Every merchant now gets the same text, with or without an approval. Josh was not sent this; his list and text are unchanged.</p>
 <table cellpadding="0" cellspacing="0" border="0" style="margin:22px 0"><tr><td bgcolor="#1a73e8" style="background-color:#1a73e8;border-radius:8px;padding:14px 26px"><a href="{e(url)}" style="color:#ffffff;text-decoration:none;font-size:18px;font-weight:bold">Open Dan's call and text list</a></td></tr></table>
-<p><b>With an approval ({len(approvals)}, at the top):</b><br>{e(APPROVED.replace('{x}', '$25,000'))} <i>(each merchant's own largest approval)</i></p>
-<p><b>Without an approval ({len(R) - len(approvals)}):</b><br>{e(INTRO)}</p>
-<p><b>Amounts used:</b></p><ul>{items}</ul>
+<p><b>The text, for all {len(R)} merchants:</b><br>{e(INTRO)}</p>
+<p><b>Current approvals ({len(approvals)}, at the top of the list; for you only, not in the text):</b></p><ul>{items}</ul>
 <p>If it asks, tap Dan. Green marks you already made carry over.</p>
 <ul><li><b>Texted STOP before</b> (Call and Text both work; try calling first): {li(notes['stop'])}.</li>
 <li><b>DNC, no buttons:</b> {li(notes['dnc'])}.</li><li><b>No working number:</b> {li(notes['none'])}.</li>
